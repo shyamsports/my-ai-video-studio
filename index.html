@@ -518,6 +518,46 @@
       pointer-events: none;
     }
 
+    /* Voice adjustment controls */
+    .voice-adjustments {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin: 0 0 27px;
+      padding: 17px;
+      border: 1px solid rgba(255,255,255,0.85);
+      border-radius: 18px;
+      background: rgba(255,255,255,0.42);
+    }
+    .range-field label {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: #496785;
+      font-size: 12px;
+      font-weight: 750;
+    }
+    .range-field output {
+      color: #286fc0;
+      font-weight: 850;
+      font-variant-numeric: tabular-nums;
+    }
+    .range-field input[type="range"] {
+      width: 100%;
+      accent-color: #3989ef;
+      cursor: pointer;
+    }
+    .range-hints {
+      display: flex;
+      justify-content: space-between;
+      color: #8196aa;
+      font-size: 10px;
+    }
+    @media (max-width: 620px) {
+      .voice-adjustments { grid-template-columns: 1fr; gap: 15px; }
+    }
+
     /* Script input */
 
     .script-header {
@@ -1091,9 +1131,33 @@
         </div>
       </div>
 
+      <div class="section-heading">
+        <span class="section-number">3</span>
+        Adjust Your Voice
+      </div>
+
+      <div class="voice-adjustments">
+        <div class="range-field">
+          <label for="thickness">
+            <span>Voice Thickness</span>
+            <output id="thicknessValue" for="thickness">40%</output>
+          </label>
+          <input id="thickness" type="range" min="0" max="100" step="1" value="40" />
+          <div class="range-hints"><span>Thin / Light</span><span>Heavy / Deep</span></div>
+        </div>
+        <div class="range-field">
+          <label for="speed">
+            <span>Speaking Speed</span>
+            <output id="speedValue" for="speed">120%</output>
+          </label>
+          <input id="speed" type="range" min="50" max="150" step="5" value="120" />
+          <div class="range-hints"><span>Slow 50%</span><span>Fast 150%</span></div>
+        </div>
+      </div>
+
       <div class="script-header">
         <div class="section-heading">
-          <span class="section-number">3</span>
+          <span class="section-number">4</span>
           Your Script
         </div>
 
@@ -1189,6 +1253,21 @@
     const downloadButton = document.getElementById("downloadButton");
     const languageSelect = document.getElementById("language");
     const styleSelect = document.getElementById("style");
+
+    const thicknessInput = document.getElementById("thickness");
+    const speedInput = document.getElementById("speed");
+    const thicknessValue = document.getElementById("thicknessValue");
+    const speedValue = document.getElementById("speedValue");
+
+    function updateVoiceControls() {
+      thicknessValue.textContent = `${thicknessInput.value}%`;
+      speedValue.textContent = `${speedInput.value}%`;
+    }
+    thicknessInput.addEventListener("input", updateVoiceControls);
+    speedInput.addEventListener("input", updateVoiceControls);
+    updateVoiceControls();
+
+
 
     const voiceCards = document.querySelectorAll(".voice-card");
 
@@ -1324,7 +1403,9 @@
             script: script,
             gender: selectedGender,
             language: languageSelect.value,
-            style: styleSelect.value
+            style: styleSelect.value,
+            thickness: Number(thicknessInput.value),
+            speed: Number(speedInput.value)
           })
         });
 
