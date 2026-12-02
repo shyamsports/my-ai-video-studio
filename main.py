@@ -6,12 +6,8 @@ import tempfile
 import subprocess
 import logging
 import sys
-import wave
-import threading
 
 import edge_tts
-import numpy as np
-from huggingface_hub import snapshot_download
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -308,7 +304,7 @@ async def generate_voice(request: VoiceRequest):
             detail="गलत voice selection."
         )
 
-    if language not in ("hi", "en", "or"):
+    if language not in ("hi", "en"):
         raise HTTPException(
             status_code=400,
             detail="गलत language selection."
@@ -320,7 +316,7 @@ async def generate_voice(request: VoiceRequest):
             detail="गलत speaking style."
         )
 
-    voice = VOICES[gender].get(language) if language != "or" else gender
+    voice = VOICES[gender][language]
     rate = SPEAKING_STYLES[style]["rate"]
     pitch = SPEAKING_STYLES[style]["pitch"]
 
@@ -353,120 +349,78 @@ async def generate_voice(request: VoiceRequest):
             "voiceover.mp3"
         )
 
-        if language == "or":
-            # The Odia model is a compact ONNX model that runs on CPU.
-            # It reads Odia-script text directly and provides female/male voices.
-            odia_tts = get_odia_tts()
-            style_speeds = {
-                "story": 0.92,
-                "documentary": 0.96,
-                "explainer": 1.04,
-            }
-            audio = odia_tts.synthesize(
-                script,
-                voice=gender,
-                speed=style_speeds[style],
+        # Hindi and English use the existing Edge TTS generation path.
+        chunks = split_text(script)
+
+        if not chunks:
+            raise HTTPException(
+                status_code=400,
+                detail="स्क्रिप्ट खाली है।"
             )
 
-            if audio is None or len(audio) == 0:
-                raise RuntimeError("Odia model returned empty audio.")
+        audio_files = []
 
-            wav_path = os.path.join(temp_dir, "odia_voiceover.wav")
-            save_odia_wav(audio, wav_path, odia_tts.sample_rate)
+        for index, chunk in enumerate(chunks):
+            chunk_path = os.path.join(
+                temp_dir,
+                f"part_{index:05d}.mp3"
+            )
+
+            communicate = edge_tts.Communicate(
+                text=chunk,
+                voice=voice,
+                rate=rate,
+                pitch=pitch
+            )
+
+            await communicate.save(chunk_path)
+
+            if (
+                not os.path.exists(chunk_path)
+                or os.path.getsize(chunk_path) == 0
+            ):
+                raise RuntimeError(
+                    f"Audio chunk {index + 1} was empty."
+                )
+
+            audio_files.append(chunk_path)
 
             logger.info(
-                "Generated Odia audio | voice=%s | style=%s | samples=%s",
-                gender,
-                style,
-                len(audio),
+                "Generated audio chunk %s/%s",
+                index + 1,
+                len(chunks)
             )
 
-            result = subprocess.run(
-                [
-                    "ffmpeg", "-y",
-                    "-i", wav_path,
-                    "-vn",
-                    "-c:a", "libmp3lame",
-                    "-b:a", "128k",
-                    output_path,
-                ],
-                capture_output=True,
-                text=True,
-                timeout=7200,
-            )
-        else:
-            # Keep the existing Hindi and English Edge TTS path unchanged.
-            chunks = split_text(script)
+        concat_file = os.path.join(
+            temp_dir,
+            "audio_list.txt"
+        )
 
-            if not chunks:
-                raise HTTPException(
-                    status_code=400,
-                    detail="स्क्रिप्ट खाली है।"
-                )
+        with open(
+            concat_file,
+            "w",
+            encoding="utf-8"
+        ) as file:
+            for audio_file in audio_files:
+                safe_path = audio_file.replace("'", "'\\''")
+                file.write(f"file '{safe_path}'\n")
 
-            audio_files = []
-
-            for index, chunk in enumerate(chunks):
-                chunk_path = os.path.join(
-                    temp_dir,
-                    f"part_{index:05d}.mp3"
-                )
-
-                communicate = edge_tts.Communicate(
-                    text=chunk,
-                    voice=voice,
-                    rate=rate,
-                    pitch=pitch
-                )
-
-                await communicate.save(chunk_path)
-
-                if (
-                    not os.path.exists(chunk_path)
-                    or os.path.getsize(chunk_path) == 0
-                ):
-                    raise RuntimeError(
-                        f"Audio chunk {index + 1} was empty."
-                    )
-
-                audio_files.append(chunk_path)
-
-                logger.info(
-                    "Generated audio chunk %s/%s",
-                    index + 1,
-                    len(chunks)
-                )
-
-            concat_file = os.path.join(
-                temp_dir,
-                "audio_list.txt"
-            )
-
-            with open(
-                concat_file,
-                "w",
-                encoding="utf-8"
-            ) as file:
-                for audio_file in audio_files:
-                    safe_path = audio_file.replace("'", "'\\''")
-                    file.write(f"file '{safe_path}'\n")
-
-            result = subprocess.run(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-f", "concat",
-                    "-safe", "0",
-                    "-i", concat_file,
-                    "-vn",
-                    "-c:a", "libmp3lame",
-                    "-b:a", "128k",
-                    output_path
-                ],
-                capture_output=True,
-                text=True,
-                timeout=7200
-            )
+        result = subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-f", "concat",
+                "-safe", "0",
+                "-i", concat_file,
+                "-vn",
+                "-c:a", "libmp3lame",
+                "-b:a", "128k",
+                output_path
+            ],
+            capture_output=True,
+            text=True,
+            timeout=7200
+        )
 
         if result.returncode != 0:
 
