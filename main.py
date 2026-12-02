@@ -89,6 +89,8 @@ class VoiceRequest(BaseModel):
     style: str = "story"
     speed: int = Field(default=120, ge=50, le=150)
     thickness: int = Field(default=40, ge=0, le=100)
+    noise_reduction: int = Field(default=40, ge=0, le=100)
+    sharp_reduction: int = Field(default=25, ge=0, le=100)
 
 
 # --------------------------------------------------
@@ -302,6 +304,10 @@ async def generate_voice(request: VoiceRequest):
             temp_dir,
             "voiceover.mp3"
         )
+        concatenated_path = os.path.join(
+            temp_dir,
+            "voiceover_raw.mp3"
+        )
 
         # Hindi and English use the existing Edge TTS generation path.
         chunks = split_text(script)
@@ -369,7 +375,7 @@ async def generate_voice(request: VoiceRequest):
                 "-vn",
                 "-c:a", "libmp3lame",
                 "-b:a", "128k",
-                output_path
+                concatenated_path
             ],
             capture_output=True,
             text=True,
@@ -377,23 +383,45 @@ async def generate_voice(request: VoiceRequest):
         )
 
         if result.returncode != 0:
+            logger.error("FFmpeg concat error: %s", result.stderr[-4000:])
+            raise RuntimeError("Audio files को जोड़ने में समस्या हुई।")
 
-            logger.error(
-                "FFmpeg error: %s",
-                result.stderr[-4000:]
-            )
+        if not os.path.exists(concatenated_path) or os.path.getsize(concatenated_path) == 0:
+            raise RuntimeError("Combined audio file नहीं बन पाई।")
 
-            raise RuntimeError(
-                "Audio files को जोड़ने में समस्या हुई।"
-            )
+        # Optional post-processing: adaptive noise reduction and gentle
+        # high-frequency reduction to soften harsh sibilant sounds.
+        filters = []
+        if request.noise_reduction > 0:
+            reduction_db = round(request.noise_reduction * 0.25, 1)
+            filters.append(f"afftdn=nr={reduction_db}:nf=-40:tn=1")
+        if request.sharp_reduction > 0:
+            cut_db = round(request.sharp_reduction * 0.06, 1)
+            filters.append(f"equalizer=f=6500:t=q:w=1.2:g=-{cut_db}")
 
-        if (
-            not os.path.exists(output_path)
-            or os.path.getsize(output_path) == 0
-        ):
-            raise RuntimeError(
-                "Final audio file नहीं बन पाई।"
+        if filters:
+            cleaned = subprocess.run(
+                [
+                    "ffmpeg", "-y",
+                    "-i", concatenated_path,
+                    "-vn",
+                    "-af", ",".join(filters),
+                    "-c:a", "libmp3lame",
+                    "-b:a", "128k",
+                    output_path
+                ],
+                capture_output=True,
+                text=True,
+                timeout=7200
             )
+            if cleaned.returncode != 0:
+                logger.error("FFmpeg audio-cleaning error: %s", cleaned.stderr[-4000:])
+                raise RuntimeError("Audio cleaning process में समस्या हुई।")
+        else:
+            shutil.copyfile(concatenated_path, output_path)
+
+        if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+            raise RuntimeError("Final audio file नहीं बन पाई।")
 
         logger.info(
             "Voice generation completed | words=%s | size=%s bytes",
