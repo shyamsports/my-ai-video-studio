@@ -87,6 +87,8 @@ class VoiceRequest(BaseModel):
     gender: str = "female"
     language: str = "hi"
     style: str = "story"
+    speed: int = Field(default=120, ge=50, le=150)
+    thickness: int = Field(default=40, ge=0, le=100)
 
 
 # --------------------------------------------------
@@ -267,8 +269,10 @@ async def generate_voice(request: VoiceRequest):
         )
 
     voice = VOICES[gender][language]
-    rate = SPEAKING_STYLES[style]["rate"]
-    pitch = SPEAKING_STYLES[style]["pitch"]
+    # User-adjustable controls: speed 50-150%; thickness 0 (thin) to 100 (heavy).
+    rate = f"{request.speed - 100:+d}%"
+    pitch_hz = round((50 - request.thickness) * 0.5)
+    pitch = f"{pitch_hz:+d}Hz"
 
     # Divide script into chunks
     chunks = split_text(script)
