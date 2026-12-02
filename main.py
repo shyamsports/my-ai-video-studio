@@ -65,11 +65,11 @@ VOICES = {
 # --------------------------------------------------
 
 SPEAKING_STYLES = {
-    "story": {"rate": "-8%", "pitch": "+0Hz"},
-    "documentary": {"rate": "-5%", "pitch": "+0Hz"},
-    "explainer": {"rate": "+0%", "pitch": "+0Hz"},
-    # A slightly brighter, relaxed delivery for friendly conversational narration.
-    "conversational": {"rate": "+2%", "pitch": "+2Hz"},
+    # Slightly higher pitch for a lighter voice, with a modest speed increase.
+    "story": {"rate": "+0%", "pitch": "+10Hz"},
+    "documentary": {"rate": "+2%", "pitch": "+10Hz"},
+    "explainer": {"rate": "+5%", "pitch": "+10Hz"},
+    "conversational": {"rate": "+7%", "pitch": "+12Hz"},
 }
 
 
