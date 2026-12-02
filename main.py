@@ -5,7 +5,6 @@ import shutil
 import tempfile
 import subprocess
 import logging
-import sys
 
 import edge_tts
 
@@ -24,56 +23,6 @@ app = FastAPI(title="My AI Voice Studio")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("voice_studio")
-
-# Lightweight, CPU-friendly Odia model. It is downloaded from Hugging Face
-# on first Odia request and cached by huggingface_hub on the server.
-ODIA_MODEL_ID = "sulabhkatiyar/indic-tiny-tts-odia"
-_odia_tts = None
-_odia_tts_lock = threading.Lock()
-
-
-def get_odia_tts():
-    global _odia_tts
-
-    if _odia_tts is not None:
-        return _odia_tts
-
-    with _odia_tts_lock:
-        if _odia_tts is not None:
-            return _odia_tts
-
-        model_dir = snapshot_download(
-            repo_id=ODIA_MODEL_ID,
-            allow_patterns=[
-                "config.json",
-                "indic_tiny_tts/**",
-                "onnx/**",
-            ],
-            ignore_patterns=["*.safetensors", "samples/**"],
-        )
-
-        if model_dir not in sys.path:
-            sys.path.insert(0, model_dir)
-
-        from indic_tiny_tts import TinyTTSOnnx
-
-        _odia_tts = TinyTTSOnnx.from_pretrained(
-            model_dir,
-            threads=2,
-        )
-        logger.info("Odia ONNX voice model loaded from %s", ODIA_MODEL_ID)
-
-    return _odia_tts
-
-
-def save_odia_wav(audio, path, sample_rate):
-    """Write a mono float waveform as a standard 16-bit PCM WAV file."""
-    pcm = (np.clip(audio, -1.0, 1.0) * 32767.0).astype("<i2")
-    with wave.open(path, "wb") as wav_file:
-        wav_file.setnchannels(1)
-        wav_file.setsampwidth(2)
-        wav_file.setframerate(sample_rate)
-        wav_file.writeframes(pcm.tobytes())
 
 app.add_middleware(
     CORSMiddleware,
