@@ -50,11 +50,11 @@ CHUNK_SIZE = 2500
 
 VOICES = {
     "female": {
-        "hi": "hi-IN-AnanyaNeural",
+        "hi": "hi-IN-SwaraNeural",
         "en": "en-IN-NeerjaNeural",
     },
     "male": {
-        "hi": "hi-IN-AaravNeural",
+        "hi": "hi-IN-MadhurNeural",
         "en": "en-IN-PrabhatNeural",
     },
 }
