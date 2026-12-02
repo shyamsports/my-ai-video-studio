@@ -119,10 +119,12 @@ VOICES = {
 # SPEAKING STYLES
 # --------------------------------------------------
 
-RATES = {
-    "story": "-8%",
-    "documentary": "-5%",
-    "explainer": "+0%",
+SPEAKING_STYLES = {
+    "story": {"rate": "-8%", "pitch": "+0Hz"},
+    "documentary": {"rate": "-5%", "pitch": "+0Hz"},
+    "explainer": {"rate": "+0%", "pitch": "+0Hz"},
+    # A slightly brighter, relaxed delivery for friendly conversational narration.
+    "conversational": {"rate": "+2%", "pitch": "+2Hz"},
 }
 
 
@@ -312,14 +314,15 @@ async def generate_voice(request: VoiceRequest):
             detail="गलत language selection."
         )
 
-    if style not in RATES:
+    if style not in SPEAKING_STYLES:
         raise HTTPException(
             status_code=400,
             detail="गलत speaking style."
         )
 
     voice = VOICES[gender].get(language) if language != "or" else gender
-    rate = RATES[style]
+    rate = SPEAKING_STYLES[style]["rate"]
+    pitch = SPEAKING_STYLES[style]["pitch"]
 
     # Divide script into chunks
     chunks = split_text(script)
@@ -412,7 +415,8 @@ async def generate_voice(request: VoiceRequest):
                 communicate = edge_tts.Communicate(
                     text=chunk,
                     voice=voice,
-                    rate=rate
+                    rate=rate,
+                    pitch=pitch
                 )
 
                 await communicate.save(chunk_path)
