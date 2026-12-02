@@ -65,11 +65,12 @@ VOICES = {
 # --------------------------------------------------
 
 SPEAKING_STYLES = {
-    # Slightly higher pitch for a lighter voice, with a modest speed increase.
-    "story": {"rate": "+0%", "pitch": "+10Hz"},
-    "documentary": {"rate": "+2%", "pitch": "+10Hz"},
-    "explainer": {"rate": "+5%", "pitch": "+10Hz"},
-    "conversational": {"rate": "+7%", "pitch": "+12Hz"},
+    # 1.5x speaking speed with a slightly lighter pitch.
+    # Keep the existing neural voices; avoid changing the voice engine.
+    "story": {"rate": "+50%", "pitch": "+15Hz"},
+    "documentary": {"rate": "+50%", "pitch": "+15Hz"},
+    "explainer": {"rate": "+50%", "pitch": "+15Hz"},
+    "conversational": {"rate": "+50%", "pitch": "+15Hz"},
 }
 
 
